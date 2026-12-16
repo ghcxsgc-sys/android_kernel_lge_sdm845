@@ -1,0 +1,57 @@
+name: Build LG V35 OC Kernel
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          depth: 1
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses5-dev libssl-dev libelf-dev python3 zip unzip wget
+
+      - name: Setup Clang & GCC toolchains
+        run: |
+          mkdir -p toolchain/clang toolchain/gcc64 toolchain/gcc32
+          CLANG_HOST="https://googlesource.com"
+          CLANG_PATH="/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r450784d.tar.gz"
+          wget -q "${CLANG_HOST}${CLANG_PATH}" -O clang.tar.gz
+          tar -xzf clang.tar.gz -C toolchain/clang
+          GH_HOST="https://github.com"
+          git clone --depth=1 "${GH_HOST}/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9" toolchain/gcc64
+          git clone --depth=1 "${GH_HOST}/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9" toolchain/gcc32
+
+      - name: Compile Kernel
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export PATH="$PWD/toolchain/clang/bin:$PWD/toolchain/gcc64/bin:$PWD/toolchain/gcc32/bin:$PATH"
+          DEFCONFIG=$(basename $(ls arch/arm64/configs/*judyp* | head -n 1))
+          echo "Using defconfig: $DEFCONFIG"
+          make O=out ARCH=arm64 $DEFCONFIG
+          make -j$(nproc) O=out ARCH=arm64 \
+            CC=clang \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-android- \
+            CROSS_COMPILE_ARM32=arm-linux-androideabi-
+
+      - name: Package with AnyKernel3
+        run: |
+          GH_HOST="https://github.com"
+          git clone --depth=1 "${GH_HOST}/osm0sis/AnyKernel3" AnyKernel3
+          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
+          cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
+          cd AnyKernel3 && zip -r9 ../LG-V35-OC-Kernel.zip * -x .git README.md *placeholder
+
+      - name: Upload Kernel Zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: LG-V35-OC-Kernel
+          path: LG-V35-OC-Kernel.zip
