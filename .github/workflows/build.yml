@@ -15,7 +15,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses5-dev libssl-dev libelf-dev python3 zip unzip wget
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses5-dev libssl-dev libelf-dev python3 zip unzip wget device-tree-compiler
 
       - name: Setup Clang & GCC toolchains
         run: |
@@ -25,30 +25,32 @@ jobs:
           git clone --depth=1 "${GH_HOST}/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9" toolchain/gcc64
           git clone --depth=1 "${GH_HOST}/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9" toolchain/gcc32
 
-      - name: Compile Kernel
+      - name: Compile Kernel and DTBO
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
           export PATH="$PWD/toolchain/clang/bin:$PWD/toolchain/gcc64/bin:$PWD/toolchain/gcc32/bin:$PATH"
-          DEFCONFIG=$(basename $(ls arch/arm64/configs/*judyp* | head -n 1))
-          echo "Using defconfig: $DEFCONFIG"
-          make O=out ARCH=arm64 $DEFCONFIG
+          make O=out ARCH=arm64 lineageos_judyp_defconfig
           make -j$(nproc) O=out ARCH=arm64 \
             CC=clang \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-android- \
             CROSS_COMPILE_ARM32=arm-linux-androideabi-
 
-      - name: Package with AnyKernel3
+      - name: Package Image.gz-dtb and dtbo.img
         run: |
-          GH_HOST="https://github.com"
-          git clone --depth=1 "${GH_HOST}/osm0sis/AnyKernel3" AnyKernel3
-          sed -i 's/do.devicecheck=1/do.devicecheck=0/g' AnyKernel3/anykernel.sh
-          cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/
-          cd AnyKernel3 && zip -r9 ../LG-V35-OC-Kernel.zip * -x .git README.md *placeholder
+          mkdir -p release
+          cp out/arch/arm64/boot/Image.gz-dtb release/
+          if [ -f out/arch/arm64/boot/dtbo.img ]; then
+            cp out/arch/arm64/boot/dtbo.img release/
+          else
+            git clone --depth=1 https://googlesource.com libufdt
+            python3 libufdt/utils/src/mkdtboimg.py create release/dtbo.img out/arch/arm64/boot/dts/qcom/*.dtbo
+          fi
+          cd release && zip -r9 ../LG-V35-OC-Images.zip *
 
-      - name: Upload Kernel Zip
+      - name: Upload Kernel Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LG-V35-OC-Kernel
-          path: LG-V35-OC-Kernel.zip
+          name: LG-V35-OC-Images
+          path: LG-V35-OC-Images.zip
