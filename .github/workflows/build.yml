@@ -37,7 +37,7 @@ jobs:
             CROSS_COMPILE=aarch64-linux-android- \
             CROSS_COMPILE_ARM32=arm-linux-androideabi-
 
-            - name: Package Image.gz-dtb and dtbo.img
+      - name: Package Image.gz-dtb and dtbo.img
         run: |
           mkdir -p release
           cp out/arch/arm64/boot/Image.gz-dtb release/
