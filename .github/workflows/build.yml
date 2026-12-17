@@ -1,4 +1,4 @@
-name: Build LG V35 OC Kernel
+name: Build LG V35 OC Kernel v2
 
 on:
   workflow_dispatch:
@@ -17,11 +17,11 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libncurses5-dev libssl-dev libelf-dev python3 zip unzip wget device-tree-compiler
 
-      - name: Setup Clang & GCC toolchains
+      - name: Setup Modern Clang & GCC toolchains
         run: |
           mkdir -p toolchain/clang toolchain/gcc64 toolchain/gcc32
           GH_HOST="https://github.com"
-          git clone --depth=1 "${GH_HOST}/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b" toolchain/clang
+          git clone --depth=1 "${GH_HOST}/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r510928" toolchain/clang
           git clone --depth=1 "${GH_HOST}/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9" toolchain/gcc64
           git clone --depth=1 "${GH_HOST}/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9" toolchain/gcc32
 
@@ -37,7 +37,7 @@ jobs:
             CROSS_COMPILE=aarch64-linux-android- \
             CROSS_COMPILE_ARM32=arm-linux-androideabi-
 
-      - name: Package Image.gz-dtb and dtbo.img
+      - name: Package Image.gz-dtb and 4096-page dtbo.img
         run: |
           mkdir -p release
           cp out/arch/arm64/boot/Image.gz-dtb release/
@@ -47,12 +47,12 @@ jobs:
           elif [ -n "$DTBOS" ]; then
             GH_HOST="https://github.com"
             git clone --depth=1 "${GH_HOST}/LineageOS/android_system_libufdt" libufdt
-            python3 libufdt/utils/src/mkdtboimg.py create release/dtbo.img $DTBOS
+            python3 libufdt/utils/src/mkdtboimg.py create release/dtbo.img --page_size=4096 $DTBOS
           fi
-          cd release && zip -r9 ../LG-V35-OC-Images.zip *
+          cd release && zip -r9 ../LG-V35-OC-Images-v2.zip *
 
       - name: Upload Kernel Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: LG-V35-OC-Images
-          path: LG-V35-OC-Images.zip
+          name: LG-V35-OC-Images-v2
+          path: LG-V35-OC-Images-v2.zip
