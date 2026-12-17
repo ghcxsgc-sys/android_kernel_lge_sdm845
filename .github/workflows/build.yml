@@ -37,16 +37,17 @@ jobs:
             CROSS_COMPILE=aarch64-linux-android- \
             CROSS_COMPILE_ARM32=arm-linux-androideabi-
 
-      - name: Package Image.gz-dtb and dtbo.img
+            - name: Package Image.gz-dtb and dtbo.img
         run: |
           mkdir -p release
           cp out/arch/arm64/boot/Image.gz-dtb release/
+          DTBOS=$(find out/arch/arm64/boot/dts -name "*.dtbo")
           if [ -f out/arch/arm64/boot/dtbo.img ]; then
             cp out/arch/arm64/boot/dtbo.img release/
-          else
+          elif [ -n "$DTBOS" ]; then
             GH_HOST="https://github.com"
             git clone --depth=1 "${GH_HOST}/LineageOS/android_system_libufdt" libufdt
-            python3 libufdt/utils/src/mkdtboimg.py create release/dtbo.img out/arch/arm64/boot/dts/qcom/*.dtbo
+            python3 libufdt/utils/src/mkdtboimg.py create release/dtbo.img $DTBOS
           fi
           cd release && zip -r9 ../LG-V35-OC-Images.zip *
 
